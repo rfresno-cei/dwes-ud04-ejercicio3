@@ -1,4 +1,5 @@
 from datetime import date
+import shutil
 from django.test import TestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -215,3 +216,4 @@ class MascotaFormTest(TestCase):
         self.assertEqual(mascota.fecha_nacimiento, date(2020, 5, 4))
         self.assertFalse(mascota.vacunado)
         self.assertEqual(mascota.foto.name, 'fotitos/bobby.jpg')
+        shutil.rmtree('pruebas')
