@@ -1,7 +1,10 @@
 from datetime import date
 import shutil
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.contrib.auth.models import User, Group, Permission
+from django.contrib.contenttypes.models import ContentType
+from django.urls import reverse
 
 from mascotaapp.forms import MascotaForm
 from mascotaapp.models import Duenyo, Mascota
@@ -217,3 +220,124 @@ class MascotaFormTest(TestCase):
         self.assertFalse(mascota.vacunado)
         self.assertEqual(mascota.foto.name, 'fotitos/bobby.jpg')
         shutil.rmtree('pruebas')
+
+class MascotaViewTest(TestCase):
+    def setUp(self):
+        self.client = Client()
+        self.user_vet = User.objects.create_user(username='vet', password='vet')
+        self.user_other = User.objects.create_user(username='other', password='other')
+        self.vet_group = Group.objects.create(name='Veterinario')
+        content_type = ContentType.objects.get_for_model(Mascota)
+        add_perm = Permission.objects.get(codename='add_mascota', content_type=content_type)
+        change_perm = Permission.objects.get(codename='change_mascota', content_type=content_type)
+        delete_perm = Permission.objects.get(codename='delete_mascota', content_type=content_type)
+        view_perm = Permission.objects.get(codename='view_mascota', content_type=content_type)
+        self.vet_group.permissions.add(add_perm)
+        self.vet_group.permissions.add(change_perm)
+        self.vet_group.permissions.add(delete_perm)
+        self.vet_group.permissions.add(view_perm)
+        self.user_vet.groups.add(self.vet_group)
+        self.mascota = Mascota.objects.create(
+            nombre = 'Trueno',
+            raza = 'Pitbull',
+            fecha_nacimiento = date(2008, 5, 12),
+            peso = 12,
+            vacunado = False,
+            tipo = 'PE'
+        )
+    
+    def test_miform_vet(self):
+        self.client.login(username='vet', password='vet')
+        url = reverse('miform')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+    
+    def test_miform_other(self):
+        self.client.login(username='other', password='other')
+        url = reverse('miform')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+    
+    def test_list_vet(self):
+        self.client.login(username='vet', password='vet')
+        url = reverse('mascota_list')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+    
+    def test_list_other(self):
+        self.client.login(username='other', password='other')
+        url = reverse('mascota_list')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+    
+    def test_edit_vet(self):
+        self.client.login(username='vet', password='vet')
+        url = reverse('mascota_edit', kwargs={'pk': self.mascota.id})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+    
+    def test_edit_other(self):
+        self.client.login(username='other', password='other')
+        url = reverse('mascota_edit', kwargs={'pk': 1})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+    
+    def test_delete_vet(self):
+        self.client.login(username='vet', password='vet')
+        url = reverse('mascota_delete', kwargs={'pk': 1})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+    
+    def test_delete_other(self):
+        self.client.login(username='other', password='other')
+        url = reverse('mascota_delete', kwargs={'pk': 1})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+    
+    def test_detail_vet(self):
+        self.client.login(username='vet', password='vet')
+        url = reverse('detail', kwargs={'pk': 1})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+    
+    def test_detail_other(self):
+        self.client.login(username='other', password='other')
+        url = reverse('detail', kwargs={'pk': 1})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+    
+    def test_temaoscuro_vet(self):
+        self.client.login(username='vet', password='vet')
+        url = reverse('temaoscuro')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+    
+    def test_temaoscuro_other(self):
+        self.client.login(username='other', password='other')
+        url = reverse('temaoscuro')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+    
+    def test_temaamarillo_vet(self):
+        self.client.login(username='vet', password='vet')
+        url = reverse('temaamarillo')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+    
+    def test_temaamarillo_other(self):
+        self.client.login(username='other', password='other')
+        url = reverse('temaamarillo')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+    
+    def test_borracookie_vet(self):
+        self.client.login(username='vet', password='vet')
+        url = reverse('borracookie')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+    
+    def test_borracookie_other(self):
+        self.client.login(username='other', password='other')
+        url = reverse('borracookie')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
